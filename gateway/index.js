@@ -58,19 +58,109 @@ const server = new Server(
   }
 );
 
+// --- Unity RPC transport resilience ---------------------------------------
+// Unity tears down its MCP listeners on every script recompile / domain reload
+// (and when entering Play Mode with domain reload enabled). During that window
+// the port refuses connections. We wait for Unity to come back instead of
+// failing the tool call immediately.
+const UNITY_HEALTH_URL = `${UNITY_RPC_URL}/health`;
+const RELOAD_WAIT_MS = Number(process.env.UNITY_MCP_RELOAD_WAIT_MS || 90000);
+const DEFAULT_RPC_TIMEOUT_MS = 130000; // Unity-side default is 120s
+const LONG_RPC_TIMEOUT_MS = 610000; // Unity-side long-running is 600s
+const LONG_RUNNING_MARKERS = ["build", "bake", "navmesh", "package", "import", "refresh", "lightmap"];
+const UNITY_ERR_RELOADING = -32001; // request was NOT executed; safe to retry
+const UNITY_ERR_TIMEOUT = -32002;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function rpcTimeoutFor(method) {
+  const m = String(method || "").toLowerCase();
+  return LONG_RUNNING_MARKERS.some((k) => m.includes(k)) ? LONG_RPC_TIMEOUT_MS : DEFAULT_RPC_TIMEOUT_MS;
+}
+
+async function getUnityHealth() {
+  try {
+    const res = await axios.get(UNITY_HEALTH_URL, { timeout: 2000 });
+    return res.data || { status: "ok" };
+  } catch (err) {
+    // Older Unity package versions don't expose /health (405/404) but are alive.
+    if (err.response && (err.response.status === 404 || err.response.status === 405)) {
+      return { status: "ok" };
+    }
+    return null;
+  }
+}
+
+/** Wait until Unity accepts requests again, up to `maxWaitMs`. Returns true if ready. */
+async function waitForUnityReady(maxWaitMs) {
+  const deadline = Date.now() + maxWaitMs;
+  let delay = 250;
+  while (Date.now() < deadline) {
+    const health = await getUnityHealth();
+    if (health && health.status === "ok") return true;
+    await sleep(delay);
+    delay = Math.min(delay * 2, 2000);
+  }
+  return false;
+}
+
+function isConnectionRefused(error) {
+  return error && (error.code === "ECONNREFUSED" || error.code === "ENOTFOUND" || error.code === "EADDRNOTAVAIL");
+}
+
+function isConnectionDropped(error) {
+  return (
+    error &&
+    (error.code === "ECONNRESET" ||
+      error.code === "EPIPE" ||
+      (typeof error.message === "string" && error.message.includes("socket hang up")))
+  );
+}
+
+async function postUnityRpc(method, params) {
+  const deadline = Date.now() + RELOAD_WAIT_MS;
+  let attempt = 0;
+
+  for (;;) {
+    attempt++;
+    try {
+      const response = await axios.post(
+        UNITY_RPC_URL,
+        { jsonrpc: "2.0", method: method, params: params, id: Date.now() },
+        { timeout: rpcTimeoutFor(method) }
+      );
+
+      const rpcError = response.data && response.data.error;
+      if (rpcError && rpcError.code === UNITY_ERR_RELOADING && Date.now() < deadline) {
+        // Unity explicitly told us the request was not executed (reloading / queue drained).
+        await waitForUnityReady(Math.max(0, deadline - Date.now()));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      if (isConnectionRefused(error) && Date.now() < deadline) {
+        // Nothing reached Unity, so retrying cannot double-apply the operation.
+        if (attempt === 1) {
+          console.error(`[MCP Gateway] Unity not reachable (reloading?), waiting up to ${Math.round(RELOAD_WAIT_MS / 1000)}s...`);
+        }
+        await waitForUnityReady(Math.max(0, deadline - Date.now()));
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
 // Helper to call Unity RPC
 async function callUnity(method, params, auditContext = null) {
   const startedAt = Date.now();
   try {
-    const response = await axios.post(UNITY_RPC_URL, {
-      jsonrpc: "2.0",
-      method: method,
-      params: params,
-      id: Date.now(),
-    });
+    const response = await postUnityRpc(method, params);
 
     if (response.data.error) {
-      throw new Error(response.data.error.message || "Unknown Unity Error");
+      const err = new Error(response.data.error.message || "Unknown Unity Error");
+      err.rpcCode = response.data.error.code;
+      throw err;
     }
 
     const result = response.data.result;
@@ -96,8 +186,23 @@ async function callUnity(method, params, auditContext = null) {
         error: error.message,
       });
     }
-    if (error.code === "ECONNREFUSED") {
-      throw new Error("Unity Editor is not running or MCP server is not started.");
+    if (isConnectionRefused(error)) {
+      throw new Error(
+        `Unity Editor is not reachable after waiting ${Math.round(RELOAD_WAIT_MS / 1000)}s. ` +
+          "It may still be compiling/reloading, or the Editor/MCP server is not running."
+      );
+    }
+    if (isConnectionDropped(error)) {
+      throw new Error(
+        "Connection to Unity was dropped while the request was in progress (likely a script reload). " +
+          "The operation may or may not have been applied - verify the scene state before retrying."
+      );
+    }
+    if (error.code === "ECONNABORTED" || error.rpcCode === UNITY_ERR_TIMEOUT) {
+      throw new Error(
+        `Unity did not respond to '${method}' in time. The Editor may be busy (compiling, importing, or a long operation). ` +
+          "The operation may still complete - check state before retrying."
+      );
     }
     throw error;
   }
@@ -2412,21 +2517,54 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
 
 // WebSocket Event Listener - Captures Unity events in real-time
 let wsInstance = null;
+let wsReconnectDelay = 1000;
+let wsReconnectTimer = null;
+const WS_MAX_RECONNECT_DELAY = 10000;
+const WS_HEARTBEAT_MS = 30000;
+
+function scheduleWebSocketReconnect() {
+  if (wsReconnectTimer) return;
+  const delay = wsReconnectDelay;
+  wsReconnectDelay = Math.min(wsReconnectDelay * 2, WS_MAX_RECONNECT_DELAY);
+  wsReconnectTimer = setTimeout(() => {
+    wsReconnectTimer = null;
+    connectWebSocket();
+  }, delay);
+  if (typeof wsReconnectTimer.unref === "function") wsReconnectTimer.unref();
+}
 
 function connectWebSocket() {
-  if (wsInstance && wsInstance.readyState === WebSocket.OPEN) {
-    return; // Already connected
+  if (wsInstance && (wsInstance.readyState === WebSocket.OPEN || wsInstance.readyState === WebSocket.CONNECTING)) {
+    return; // Already connected / connecting
   }
 
-  const ws = new WebSocket(UNITY_WS_URL);
+  const ws = new WebSocket(UNITY_WS_URL, { handshakeTimeout: 5000 });
   wsInstance = ws;
+  let heartbeat = null;
+  let alive = true;
 
   ws.on("open", () => {
     wsConnected = true;
+    wsReconnectDelay = 1000;
     console.error("[MCP Gateway] Connected to Unity WebSocket events");
+
+    // Detect half-open sockets: Unity also pings us every 20s; we ping it too.
+    heartbeat = setInterval(() => {
+      if (!alive) {
+        ws.terminate();
+        return;
+      }
+      alive = false;
+      try { ws.ping(); } catch { /* ignore */ }
+    }, WS_HEARTBEAT_MS);
+    if (typeof heartbeat.unref === "function") heartbeat.unref();
   });
 
+  ws.on("pong", () => { alive = true; });
+  ws.on("ping", () => { alive = true; });
+
   ws.on("message", (data) => {
+    alive = true;
     try {
       const event = JSON.parse(data.toString());
       
@@ -2469,9 +2607,10 @@ function connectWebSocket() {
 
   ws.on("close", () => {
     wsConnected = false;
-    wsInstance = null;
-    // Reconnect after delay
-    setTimeout(connectWebSocket, 5000);
+    if (heartbeat) clearInterval(heartbeat);
+    if (wsInstance === ws) wsInstance = null;
+    // Reconnect with capped exponential backoff (fast after a Unity reload)
+    scheduleWebSocketReconnect();
   });
 }
 

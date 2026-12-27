@@ -5,7 +5,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityMcp.Editor.MCP;
+using UnityMcp.Editor.Networking;
 
 namespace UnityMcp.Editor.IPC
 {
@@ -54,10 +54,11 @@ namespace UnityMcp.Editor.IPC
                     var client = await _socket.AcceptAsync();
                     _ = HandleConnection(client);
                 }
-                catch (ObjectDisposedException) { }
+                catch (ObjectDisposedException) { break; }
                 catch (Exception ex)
                 {
-                    Debug.LogError($"[MCP] Unix Socket accept error: {ex.Message}");
+                    if (_isRunning) Debug.LogWarning($"[MCP] Unix Socket accept error: {ex.Message}");
+                    await Task.Delay(500);
                 }
             }
         }
@@ -75,14 +76,7 @@ namespace UnityMcp.Editor.IPC
                         string line = await reader.ReadLineAsync();
                         if (line == null) break;
 
-                        var tcs = new TaskCompletionSource<string>();
-                        UnityEditor.EditorApplication.delayCall += () =>
-                        {
-                            try { tcs.SetResult(JsonRpcDispatcher.Handle(line)); }
-                            catch (Exception ex) { tcs.SetException(ex); }
-                        };
-
-                        string response = await tcs.Task;
+                        string response = await MainThreadDispatcher.EnqueueAsync(line);
                         await writer.WriteLineAsync(response);
                     }
                 }
