@@ -4,7 +4,14 @@ This document tracks potential enhancements for future development.
 
 ## 🚀 Planned (In Progress)
 
-_No items currently in progress._
+### Automated Test Suite
+- **Phase 0 (done):** Version-prunable layout, RpcTestHarness, scripts, CI skeleton
+- **Phase 1 (done):** Blue sphere smoke, manifest runner, gateway toolResolver contract tests
+- **Phase 2 (done):** Full gateway↔Unity RPC parity map, read-only manifest (~38 RPCs), sync script
+- **Phase 3 (done):** Mutating manifest entries with ordered references (`$entryId.field`) for transform/component/material/undo
+- **Phase 4 (done):** Per-controller mutating manifests (`Fixtures/mutating/`), expanded core flow, PlayMode smoke (`unity.play`/`unity.stop`)
+- **Phase 5 (done):** Local-first test runners (per-line Unity resolution, PlayMode), HTTP E2E smoke, expanded read-only manifest (~55 RPCs), optional `workflow_dispatch` CI
+- **Next:** Expand manifest toward full RPC coverage, open PR to `main`, optional self-hosted runner for push-triggered CI
 
 ---
 

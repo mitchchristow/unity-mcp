@@ -29,6 +29,16 @@ namespace UnityMcp.Editor.MCP.Events
         private static readonly int MaxEventHistory = 100;
         private static readonly object _historyLock = new object();
 
+        // Hierarchy changes fire very frequently (every edit, every MCP create/delete). Scanning every
+        // GameObject on each change stalls the main thread in large scenes, delaying MCP requests.
+        private const double HierarchyDebounceSeconds = 0.75;
+        private static bool _hierarchyDirty;
+        private static double _hierarchyDirtySince;
+
+        /// <summary>EditorPrefs key to disable streaming console logs over WebSocket (default: enabled).</summary>
+        public const string BroadcastConsoleLogsPrefKey = "UnityMcp.BroadcastConsoleLogs";
+        private static bool _broadcastConsoleLogs = true;
+
         public class EventRecord
         {
             public string EventName { get; set; }
@@ -51,6 +61,8 @@ namespace UnityMcp.Editor.MCP.Events
                 Debug.LogWarning("[MCP Events] WebSocket server not available, events will not be broadcast.");
                 return;
             }
+
+            _broadcastConsoleLogs = EditorPrefs.GetBool(BroadcastConsoleLogsPrefKey, true);
 
             // Subscribe to Unity events
             SubscribeToEvents();
@@ -103,6 +115,8 @@ namespace UnityMcp.Editor.MCP.Events
             Undo.undoRedoPerformed -= OnUndoRedoPerformed;
 
             _isInitialized = false;
+            _hierarchyDirty = false;
+            _wsServer = null;
             Debug.Log("[MCP Events] Event broadcaster shutdown.");
         }
 
@@ -245,9 +259,21 @@ namespace UnityMcp.Editor.MCP.Events
 
         private static void OnHierarchyChanged()
         {
+            // Debounced: the actual scan runs from CheckCompilationStatus (EditorApplication.update).
+            if (!_hierarchyDirty)
+            {
+                _hierarchyDirty = true;
+                _hierarchyDirtySince = EditorApplication.timeSinceStartup;
+            }
+        }
+
+        private static void ProcessHierarchyChanges()
+        {
+            _hierarchyDirty = false;
+
             // Detect created and deleted objects by comparing with tracked set
             var currentObjects = new HashSet<ulong>();
-            var allObjects = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+            var allObjects = McpFindObjects.FindByType<GameObject>(true);
 
             foreach (var go in allObjects)
             {
@@ -291,6 +317,12 @@ namespace UnityMcp.Editor.MCP.Events
 
         private static void OnLogMessageReceived(string message, string stackTrace, LogType type)
         {
+            if (!_broadcastConsoleLogs) return;
+
+            // Avoid feedback/noise from our own transport logs.
+            if (message != null && message.StartsWith("[MCP WebSocket]", StringComparison.Ordinal)) return;
+
+            bool isProblem = type == LogType.Error || type == LogType.Exception || type == LogType.Assert;
             string logType = type switch
             {
                 LogType.Error => "error",
@@ -304,7 +336,7 @@ namespace UnityMcp.Editor.MCP.Events
             BroadcastEvent("console.log", new
             {
                 message = message,
-                stackTrace = stackTrace,
+                stackTrace = isProblem ? stackTrace : null,
                 type = logType,
                 timestamp = DateTime.UtcNow
             });
@@ -312,6 +344,13 @@ namespace UnityMcp.Editor.MCP.Events
 
         private static void CheckCompilationStatus()
         {
+            if (_hierarchyDirty &&
+                EditorApplication.timeSinceStartup - _hierarchyDirtySince >= HierarchyDebounceSeconds &&
+                !EditorApplication.isCompiling)
+            {
+                try { ProcessHierarchyChanges(); }
+                catch (Exception ex) { Debug.LogWarning($"[MCP Events] Hierarchy scan failed: {ex.Message}"); }
+            }
             bool isCompiling = EditorApplication.isCompiling;
 
             if (isCompiling && !_wasCompiling)
@@ -349,7 +388,7 @@ namespace UnityMcp.Editor.MCP.Events
         private static void RefreshTrackedObjects()
         {
             _trackedObjects.Clear();
-            var allObjects = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+            var allObjects = McpFindObjects.FindByType<GameObject>(true);
 
             foreach (var go in allObjects)
             {
