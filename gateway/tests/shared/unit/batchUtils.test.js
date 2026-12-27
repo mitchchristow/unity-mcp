@@ -20,6 +20,13 @@ test("interpolateArgs returns bare $0 as id field when present", () => {
   assert.equal(interpolateArgs("$0", results), 99);
 });
 
+test("interpolateArgs preserves 64-bit string EntityIds losslessly", () => {
+  const entityId = "568105584918844123";
+  const results = [{ id: entityId }];
+  assert.equal(interpolateArgs("$0.id", results), entityId);
+  assert.equal(interpolateArgs("$0", results), entityId);
+});
+
 test("summarizeForAudit truncates large payloads", () => {
   const big = { data: "x".repeat(3000) };
   const summary = summarizeForAudit(big);

@@ -217,7 +217,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        parentId: { type: "integer", description: "Optional parent InstanceID" },
+        parentId: { type: "string", description: "Optional parent InstanceID" },
       },
     },
   },
@@ -228,7 +228,7 @@ const TOOLS = [
       type: "object",
       properties: {
         name: { type: "string" },
-        parentId: { type: "integer" },
+        parentId: { type: "string" },
       },
       required: ["name"],
     },
@@ -241,7 +241,7 @@ const TOOLS = [
       properties: {
         type: { type: "string", enum: ["Cube", "Sphere", "Capsule", "Cylinder", "Plane", "Quad"] },
         name: { type: "string" },
-        parentId: { type: "integer" },
+        parentId: { type: "string" },
       },
       required: ["type"],
     },
@@ -252,7 +252,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
         position: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
         rotation: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
         scale: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
@@ -266,7 +266,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the object to delete" },
+        id: { type: "string", description: "Instance ID of the object to delete" },
       },
       required: ["id"],
     },
@@ -278,7 +278,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
         path: { type: "string", description: "Path to material asset (e.g., Assets/Mat.mat)" },
       },
       required: ["id", "path"],
@@ -318,7 +318,7 @@ const TOOLS = [
       properties: {
         path: { type: "string" },
         position: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
-        parent: { type: "integer" },
+        parent: { type: "string" },
       },
       required: ["path"],
     },
@@ -329,7 +329,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
         path: { type: "string" },
       },
       required: ["id", "path"],
@@ -344,7 +344,7 @@ const TOOLS = [
       type: "object",
       properties: {
         action: { type: "string", enum: ["set", "clear", "select_by_name", "focus"], description: "Selection action" },
-        ids: { type: "array", items: { type: "integer" }, description: "Instance IDs for 'set' action" },
+        ids: { type: "array", items: { type: "string" }, description: "Instance IDs for 'set' action" },
         name: { type: "string", description: "Name pattern for 'select_by_name' (e.g., 'Player', 'Enemy*')" },
         additive: { type: "boolean", description: "Add to selection for 'select_by_name'" },
       },
@@ -400,7 +400,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         action: { type: "string", enum: ["add", "remove", "list", "get_properties"], description: "Component action" },
         type: { type: "string", description: "Component type (for add/remove/get_properties)" },
       },
@@ -413,7 +413,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         includeChildren: { type: "boolean", default: false },
       },
       required: ["id"],
@@ -487,7 +487,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
         intensity: { type: "number" },
         color: { type: "object", properties: { r: { type: "number" }, g: { type: "number" }, b: { type: "number" } } },
         range: { type: "number" },
@@ -546,7 +546,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
         fieldOfView: { type: "number" },
         orthographic: { type: "boolean" },
         orthographicSize: { type: "number" },
@@ -565,7 +565,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
       },
       required: ["id"],
     },
@@ -665,7 +665,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
         tag: { type: "string" },
       },
       required: ["id", "tag"],
@@ -677,7 +677,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
         layer: { type: "string", description: "Layer name or index" },
         includeChildren: { type: "boolean", default: false },
       },
@@ -724,7 +724,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         action: { type: "string", enum: ["get_info", "get_parameters", "set_parameter", "play_state"], description: "Animator action" },
         name: { type: "string", description: "Parameter name (for set_parameter)" },
         floatValue: { type: "number", description: "Float value (for set_parameter)" },
@@ -757,7 +757,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         volume: { type: "number" },
         pitch: { type: "number" },
         loop: { type: "boolean" },
@@ -774,7 +774,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         volume: { type: "number" },
         pitch: { type: "number" },
         loop: { type: "boolean" },
@@ -794,7 +794,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
       },
       required: ["id"],
     },
@@ -805,7 +805,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         action: { type: "string", enum: ["play", "stop"], description: "Playback action" },
       },
       required: ["id", "action"],
@@ -818,7 +818,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         clipPath: { type: "string", description: "Path to audio clip asset" },
       },
       required: ["id", "clipPath"],
@@ -844,7 +844,7 @@ const TOOLS = [
       type: "object",
       properties: {
         type: { type: "string", enum: ["Panel", "Button", "Text", "Image", "RawImage", "InputField", "Slider", "Toggle", "Dropdown", "ScrollView"] },
-        parentId: { type: "integer", description: "Parent Canvas or UI element ID" },
+        parentId: { type: "string", description: "Parent Canvas or UI element ID" },
         name: { type: "string" },
         position: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } } },
         size: { type: "object", properties: { width: { type: "number" }, height: { type: "number" } } },
@@ -858,7 +858,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         text: { type: "string" },
         fontSize: { type: "integer" },
         color: { type: "object", properties: { r: { type: "number" }, g: { type: "number" }, b: { type: "number" }, a: { type: "number" } } },
@@ -873,7 +873,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         color: { type: "object", properties: { r: { type: "number" }, g: { type: "number" }, b: { type: "number" }, a: { type: "number" } } },
         spritePath: { type: "string", description: "Path to sprite asset" },
         fillAmount: { type: "number" },
@@ -887,7 +887,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         anchoredPosition: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } } },
         sizeDelta: { type: "object", properties: { width: { type: "number" }, height: { type: "number" } } },
         anchorMin: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } } },
@@ -903,7 +903,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
       },
       required: ["id"],
     },
@@ -966,7 +966,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the terrain GameObject" },
+        id: { type: "string", description: "Instance ID of the terrain GameObject" },
       },
       required: ["id"],
     },
@@ -977,7 +977,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the terrain GameObject" },
+        id: { type: "string", description: "Instance ID of the terrain GameObject" },
         width: { type: "number" },
         length: { type: "number" },
         height: { type: "number" },
@@ -991,7 +991,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the terrain GameObject" },
+        id: { type: "string", description: "Instance ID of the terrain GameObject" },
         action: { type: "string", enum: ["get", "set"], description: "Get or set height" },
         x: { type: "number", description: "X position" },
         z: { type: "number", description: "Z position" },
@@ -1008,7 +1008,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the terrain GameObject" },
+        id: { type: "string", description: "Instance ID of the terrain GameObject" },
         layerIndex: { type: "integer", description: "Layer index (0-based)" },
         texturePath: { type: "string", description: "Path to texture asset" },
         tileSize: { type: "number", description: "Texture tile size (default: 10)" },
@@ -1022,7 +1022,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the terrain GameObject" },
+        id: { type: "string", description: "Instance ID of the terrain GameObject" },
         height: { type: "number", description: "Target height (default: 0)" },
       },
       required: ["id"],
@@ -1037,7 +1037,7 @@ const TOOLS = [
       properties: {
         name: { type: "string" },
         position: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
-        parentId: { type: "integer" },
+        parentId: { type: "string" },
         duration: { type: "number" },
         startLifetime: { type: "number" },
         startSpeed: { type: "number" },
@@ -1054,7 +1054,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
       },
       required: ["id"],
     },
@@ -1065,7 +1065,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         module: { type: "string", enum: ["main", "emission", "shape"], description: "Which module to configure" },
         // Main module properties
         duration: { type: "number" },
@@ -1097,7 +1097,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         action: { type: "string", enum: ["play", "stop"], description: "Playback action" },
         withChildren: { type: "boolean", default: true },
         clear: { type: "boolean", description: "Clear particles on stop" },
@@ -1125,7 +1125,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         speed: { type: "number" },
         angularSpeed: { type: "number" },
         acceleration: { type: "number" },
@@ -1142,7 +1142,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         speed: { type: "number" },
         angularSpeed: { type: "number" },
         acceleration: { type: "number" },
@@ -1163,7 +1163,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
       },
       required: ["id"],
     },
@@ -1174,7 +1174,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         carve: { type: "boolean" },
         shape: { type: "string", enum: ["Box", "Capsule"] },
         size: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
@@ -1189,7 +1189,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer", description: "Instance ID of the game object" },
+        id: { type: "string", description: "Instance ID of the game object" },
         destination: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
       },
       required: ["id", "destination"],
@@ -1218,7 +1218,7 @@ const TOOLS = [
       properties: {
         action: { type: "string", enum: ["open", "close", "focus", "get_info"], description: "Window action" },
         type: { type: "string", description: "Window type (Scene, Game, Hierarchy, Project, Inspector, Console, etc.)" },
-        id: { type: "integer", description: "Window instance ID (for close/focus/get_info)" },
+        id: { type: "string", description: "Window instance ID (for close/focus/get_info)" },
         utility: { type: "boolean", description: "Open as utility window" },
       },
       required: ["action"],
@@ -1231,7 +1231,7 @@ const TOOLS = [
       type: "object",
       properties: {
         panel: { type: "string", enum: ["inspector", "project_settings", "preferences"], description: "Which panel to open" },
-        objectId: { type: "integer", description: "Object to inspect (for inspector panel)" },
+        objectId: { type: "string", description: "Object to inspect (for inspector panel)" },
         path: { type: "string", description: "Settings/preferences path" },
       },
       required: ["panel"],
@@ -1249,10 +1249,10 @@ const TOOLS = [
       type: "object",
       properties: {
         action: { type: "string", enum: ["create", "set_sprite", "set_property", "get_info"], description: "Sprite action" },
-        id: { type: "integer", description: "Instance ID (for set_sprite, set_property, get_info)" },
+        id: { type: "string", description: "Instance ID (for set_sprite, set_property, get_info)" },
         name: { type: "string", description: "Name for new sprite object (create)" },
         spritePath: { type: "string", description: "Path to sprite asset" },
-        parentId: { type: "integer", description: "Parent object ID (create)" },
+        parentId: { type: "string", description: "Parent object ID (create)" },
         position: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } } },
         color: { type: "object", properties: { r: { type: "number" }, g: { type: "number" }, b: { type: "number" }, a: { type: "number" } } },
         flipX: { type: "boolean" },
@@ -1272,7 +1272,7 @@ const TOOLS = [
       type: "object",
       properties: {
         action: { type: "string", enum: ["create", "set_tile", "get_tile", "clear_tile", "fill", "box_fill", "clear_all", "get_info"], description: "Tilemap action" },
-        id: { type: "integer", description: "Tilemap GameObject ID (for tile operations)" },
+        id: { type: "string", description: "Tilemap GameObject ID (for tile operations)" },
         name: { type: "string", description: "Name for new tilemap (create action)" },
         tilePath: { type: "string", description: "Path to tile asset" },
         x: { type: "integer", description: "Cell X position" },
@@ -1299,7 +1299,7 @@ const TOOLS = [
       type: "object",
       properties: {
         action: { type: "string", enum: ["add_collider", "add_rigidbody", "set_rigidbody"], description: "Physics body action" },
-        id: { type: "integer", description: "Instance ID of the GameObject" },
+        id: { type: "string", description: "Instance ID of the GameObject" },
         colliderType: { type: "string", enum: ["Box", "Circle", "Capsule", "Polygon", "Edge"], description: "For add_collider" },
         isTrigger: { type: "boolean" },
         offset: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } } },
@@ -1357,7 +1357,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "integer" },
+        id: { type: "string" },
         layerName: { type: "string" },
         order: { type: "integer" },
       },

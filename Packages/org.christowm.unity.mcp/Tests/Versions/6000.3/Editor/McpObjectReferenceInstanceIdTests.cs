@@ -1,3 +1,5 @@
+using System.Globalization;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityMcp.Editor.MCP;
@@ -19,6 +21,16 @@ namespace UnityMcp.Tests.Editor.V6000_3
 
             Assert.AreSame(go, resolved);
             Assert.AreEqual(go.GetInstanceID(), (int)token);
+        }
+
+        [Test]
+        public void InstanceId_AcceptsStringEncodedWireId()
+        {
+            var go = Track(new GameObject("__mcp_instance_id_str_6000_3"));
+            var stringToken = new JValue(go.GetInstanceID().ToString(CultureInfo.InvariantCulture));
+            var resolved = McpObjectReference.ToGameObject(stringToken);
+
+            Assert.AreSame(go, resolved);
         }
     }
 }

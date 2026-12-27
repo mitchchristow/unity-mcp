@@ -1,3 +1,4 @@
+using System.Globalization;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -7,20 +8,31 @@ using UnityMcp.Tests.Editor.Shared;
 namespace UnityMcp.Tests.Editor.V6000_5
 {
     /// <summary>
-    /// EntityId / ulong wire-format tests for Unity 6.5.x only.
-    /// Guards against OverflowException regressions when resolving MCP object IDs.
+    /// EntityId / 64-bit string wire-format tests for Unity 6.5.x only.
+    /// Guards against OverflowException and IEEE-754 precision loss (>2^53) in JS/JSON clients.
     /// </summary>
     public class McpObjectReferenceEntityIdTests : EditorTestBase
     {
         [Test]
-        public void EntityId_RoundTripsThroughWireFormat()
+        public void EntityId_SerializesAsLosslessStringAndRoundTrips()
         {
             var go = Track(new GameObject("__mcp_entity_id_6000_5"));
             var token = McpObjectReference.ToJToken(go);
             var resolved = McpObjectReference.ToGameObject(token);
 
+            Assert.AreEqual(JTokenType.String, token.Type, "64-bit EntityId must serialize as string to prevent JS Number rounding");
+            Assert.AreEqual(EntityId.ToULong(go.GetEntityId()).ToString(CultureInfo.InvariantCulture), token.Value<string>());
             Assert.AreSame(go, resolved);
-            Assert.AreNotEqual(JTokenType.Null, token.Type);
+        }
+
+        [Test]
+        public void EntityId_AlsoAcceptsLegacyIntegerToken()
+        {
+            var go = Track(new GameObject("__mcp_entity_id_int_6000_5"));
+            var intToken = JToken.FromObject(EntityId.ToULong(go.GetEntityId()));
+            var resolved = McpObjectReference.ToGameObject(intToken);
+
+            Assert.AreSame(go, resolved);
         }
 
         [Test]

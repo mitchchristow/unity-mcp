@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Globalization;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -7,7 +8,10 @@ namespace UnityMcp.Editor.MCP
 {
     /// <summary>
     /// Bridges MCP wire object IDs across Unity versions.
-    /// Unity 6.5+ uses EntityId; earlier versions use InstanceID (int).
+    /// Unity 6.5+ uses 64-bit EntityId serialized as decimal strings so JavaScript/JSON clients
+    /// (which only have 53-bit Number precision) never corrupt IDs.
+    /// Unity 6.2–6.4 continue emitting 32-bit InstanceID (int).
+    /// All versions accept both string and integer IDs on input.
     /// </summary>
     public static class McpObjectReference
     {
@@ -17,20 +21,20 @@ namespace UnityMcp.Editor.MCP
                 return 0;
 
 #if UNITY_6000_5_OR_NEWER
-            return JToken.FromObject(EntityId.ToULong(obj.GetEntityId()));
+            return new JValue(EntityId.ToULong(obj.GetEntityId()).ToString(CultureInfo.InvariantCulture));
 #else
             return obj.GetInstanceID();
 #endif
         }
 
-        /// <summary>Wire value for anonymous/event payloads (int on 6.2–6.4, ulong on 6.5+).</summary>
+        /// <summary>Wire value for anonymous/event payloads (int on 6.2–6.4, decimal string on 6.5+).</summary>
         public static object ToWireValue(Object obj)
         {
             if (obj == null)
                 return null;
 
 #if UNITY_6000_5_OR_NEWER
-            return EntityId.ToULong(obj.GetEntityId());
+            return EntityId.ToULong(obj.GetEntityId()).ToString(CultureInfo.InvariantCulture);
 #else
             return obj.GetInstanceID();
 #endif
@@ -56,7 +60,7 @@ namespace UnityMcp.Editor.MCP
 #if UNITY_6000_5_OR_NEWER
             return FromWireKey(ParseWireUlong(token));
 #else
-            return LegacyInstanceIdToObject(token.Value<int>());
+            return LegacyInstanceIdToObject(ParseLegacyInstanceId(token));
 #endif
         }
 
@@ -86,7 +90,7 @@ namespace UnityMcp.Editor.MCP
         public static object WireKeyToWireValue(ulong wireKey)
         {
 #if UNITY_6000_5_OR_NEWER
-            return wireKey;
+            return wireKey.ToString(CultureInfo.InvariantCulture);
 #else
             return unchecked((int)(uint)wireKey);
 #endif
@@ -111,19 +115,57 @@ namespace UnityMcp.Editor.MCP
             return EditorUtility.InstanceIDToObject(instanceId);
 #pragma warning restore CS0618
         }
+
+        private static int ParseLegacyInstanceId(JToken token)
+        {
+            if (token.Type == JTokenType.Integer)
+                return token.Value<int>();
+
+            if (token.Type == JTokenType.String)
+            {
+                string raw = token.Value<string>()?.Trim();
+                if (!string.IsNullOrEmpty(raw) &&
+                    int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+                {
+                    return parsed;
+                }
+            }
+
+            throw new System.Exception("Invalid object id");
+        }
 #endif
 
 #if UNITY_6000_5_OR_NEWER
         private static ulong ParseWireUlong(JToken token)
         {
-            if (token.Type != JTokenType.Integer)
+            if (token.Type == JTokenType.String)
+            {
+                string raw = token.Value<string>()?.Trim();
+                if (string.IsNullOrEmpty(raw))
+                    throw new System.Exception("Invalid object id");
+
+                if (ulong.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out ulong unsignedVal))
+                    return unsignedVal;
+
+                if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long signedVal))
+                    return signedVal < 0 ? unchecked((ulong)(uint)(int)signedVal) : (ulong)signedVal;
+
                 throw new System.Exception("Invalid object id");
+            }
 
-            long value = token.Value<long>();
-            if (value < 0)
-                return unchecked((ulong)(uint)(int)value);
+            if (token.Type == JTokenType.Integer)
+            {
+                if (token is JValue jv && jv.Value is ulong u)
+                    return u;
 
-            return (ulong)value;
+                long value = token.Value<long>();
+                if (value < 0)
+                    return unchecked((ulong)(uint)(int)value);
+
+                return (ulong)value;
+            }
+
+            throw new System.Exception("Invalid object id");
         }
 #endif
     }

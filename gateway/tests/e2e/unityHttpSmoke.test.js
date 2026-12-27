@@ -69,4 +69,26 @@ test("unity.list_objects returns objects array", async (t) => {
 
   const result = await callUnityRpc("unity.list_objects");
   assert.ok(Array.isArray(result.objects), "objects should be an array");
+
+  // Verify object IDs remain unique and resolve cleanly across the HTTP/JSON boundary
+  // (catches 64-bit Unity 6.5 EntityId precision loss in JavaScript Number parsing).
+  if (result.objects.length > 0) {
+    const ids = new Set();
+    const walk = (nodes) => {
+      for (const obj of nodes) {
+        assert.ok(
+          typeof obj.id === "string" || typeof obj.id === "number",
+          `Unexpected id type: ${typeof obj.id}`
+        );
+        assert.ok(!ids.has(obj.id), `Duplicate object ID detected (possible 64-bit precision loss): ${obj.id}`);
+        ids.add(obj.id);
+        if (Array.isArray(obj.children)) walk(obj.children);
+      }
+    };
+    walk(result.objects);
+
+    const first = result.objects[0];
+    const details = await callUnityRpc("unity.get_object_details", { id: first.id });
+    assert.equal(details.name, first.name);
+  }
 });
